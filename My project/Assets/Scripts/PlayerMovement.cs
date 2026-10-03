@@ -15,10 +15,26 @@ public class PlayerMovement : MonoBehaviour
     public float minPitch = -80.0f;
     public float maxPitch = 80.0f;
 
+    [Header("Footstep Audio Settings")]
+    [Tooltip("AudioSource component for footsteps. If empty, one will be added automatically.")]
+    public AudioSource footstepAudioSource;
+    [Tooltip("Array of footstep audio clips (or single clip). Picks randomly if multiple clips are assigned.")]
+    public AudioClip[] footstepClips;
+    [Tooltip("Time interval between footsteps while walking (in seconds).")]
+    public float stepInterval = 0.5f;
+    [Tooltip("Minimum actual physical speed required to produce footsteps (prevents footsteps when hitting a wall).")]
+    public float minActualMoveSpeed = 0.5f;
+    [Range(0f, 1f)]
+    public float footstepVolume = 0.8f;
+    [Tooltip("Slight pitch variation for natural walking sound.")]
+    public float pitchVariation = 0.05f;
+
     private CharacterController controller;
     private Animator animator;
     private Vector3 velocity;
     private float xRotation = 0f;
+    private float stepTimer = 0f;
+    private Vector3 lastPosition;
 
     void Start()
     {
@@ -28,13 +44,26 @@ public class PlayerMovement : MonoBehaviour
         // Lock cursor for FPS controls
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        // Setup Footstep AudioSource
+        if (footstepAudioSource == null)
+            footstepAudioSource = GetComponent<AudioSource>();
+
+        if (footstepAudioSource == null)
+            footstepAudioSource = gameObject.AddComponent<AudioSource>();
+
+        footstepAudioSource.playOnAwake = false;
+        footstepAudioSource.loop = false;
+        footstepAudioSource.spatialBlend = 0f; // 2D sound for player's own footsteps
+
+        lastPosition = transform.position;
     }
 
     void Update()
     {
         // 1. FPS Mouse Look (Pitch up/down on camera, Yaw left/right on player body)
         var mouse = Mouse.current;
-        if (mouse != null)
+        if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
         {
             Vector2 mouseDelta = mouse.delta.ReadValue() * (mouseSensitivity * 0.01f);
             
@@ -74,11 +103,52 @@ public class PlayerMovement : MonoBehaviour
         velocity.y += gravity * Time.deltaTime;
         controller.Move(velocity * Time.deltaTime);
 
-        // 5. Update Animator
+        // 5. Calculate Actual Physical Movement (Horizontal Displacement)
+        Vector3 horizontalDisplacement = new Vector3(transform.position.x - lastPosition.x, 0, transform.position.z - lastPosition.z);
+        float actualSpeed = horizontalDisplacement.magnitude / Mathf.Max(Time.deltaTime, 0.0001f);
+        lastPosition = transform.position;
+
+        // Is player actually moving in world space and on the ground?
+        bool isActuallyMoving = controller.isGrounded && actualSpeed >= minActualMoveSpeed;
+
+        // 6. Handle Footstep Audio
+        HandleFootsteps(isActuallyMoving);
+
+        // 7. Update Animator
         if (animator != null)
         {
-            bool isWalking = moveInput.magnitude >= 0.1f;
-            animator.SetBool("isWalking", isWalking);
+            animator.SetBool("isWalking", isActuallyMoving);
+        }
+    }
+
+    private void HandleFootsteps(bool isActuallyMoving)
+    {
+        if (!isActuallyMoving || footstepClips == null || footstepClips.Length == 0)
+        {
+            stepTimer = stepInterval; // Reset timer so first step plays promptly when moving resumes
+            return;
+        }
+
+        stepTimer += Time.deltaTime;
+
+        if (stepTimer >= stepInterval)
+        {
+            PlayFootstepSound();
+            stepTimer = 0f;
+        }
+    }
+
+    private void PlayFootstepSound()
+    {
+        if (footstepClips == null || footstepClips.Length == 0) return;
+
+        // Pick random clip if multiple clips exist
+        AudioClip clip = footstepClips[Random.Range(0, footstepClips.Length)];
+        if (clip != null && footstepAudioSource != null)
+        {
+            // Slight pitch variation for realism
+            footstepAudioSource.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
+            footstepAudioSource.PlayOneShot(clip, footstepVolume);
         }
     }
 }

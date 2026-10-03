@@ -3,6 +3,10 @@
   "WorkspaceRootPath": "E:\\Academics\\CanYouBreak\\My project\\",
   "Documents": [
     {
+      "AbsoluteMoniker": "D:0:0:{32C3BDE6-E125-3128-82C1-25D0441455A3}|Assembly-CSharp.csproj|e:\\academics\\canyoubreak\\my project\\assets\\scripts\\faceselectionui.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{32C3BDE6-E125-3128-82C1-25D0441455A3}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\faceselectionui.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
       "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|E:\\Academics\\CanYouBreak\\My project\\Library\\PackageCache\\com.unity.render-pipelines.universal@8a9b4021522a\\Shaders\\Lit.shader||{3B902123-F8A7-4915-9F01-361F908088D0}",
       "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:Library\\PackageCache\\com.unity.render-pipelines.universal@8a9b4021522a\\Shaders\\Lit.shader||{3B902123-F8A7-4915-9F01-361F908088D0}"
     },
@@ -31,6 +35,19 @@
             {
               "$type": "Document",
               "DocumentIndex": 0,
+              "Title": "FaceSelectionUI.cs",
+              "DocumentMoniker": "E:\\Academics\\CanYouBreak\\My project\\Assets\\Scripts\\FaceSelectionUI.cs",
+              "RelativeDocumentMoniker": "Assets\\Scripts\\FaceSelectionUI.cs",
+              "ToolTip": "E:\\Academics\\CanYouBreak\\My project\\Assets\\Scripts\\FaceSelectionUI.cs",
+              "RelativeToolTip": "Assets\\Scripts\\FaceSelectionUI.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAqwOsCAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-10-03T16:10:01.233Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
               "Title": "Lit.shader",
               "DocumentMoniker": "E:\\Academics\\CanYouBreak\\My project\\Library\\PackageCache\\com.unity.render-pipelines.universal@8a9b4021522a\\Shaders\\Lit.shader",
               "RelativeDocumentMoniker": "Library\\PackageCache\\com.unity.render-pipelines.universal@8a9b4021522a\\Shaders\\Lit.shader",
@@ -43,7 +60,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 2,
               "Title": "DiaryInteraction.cs",
               "DocumentMoniker": "E:\\Academics\\CanYouBreak\\My project\\Assets\\Scripts\\DiaryInteraction.cs",
               "RelativeDocumentMoniker": "Assets\\Scripts\\DiaryInteraction.cs",
@@ -55,7 +72,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
+              "DocumentIndex": 4,
               "Title": "DoorTrigger.cs",
               "DocumentMoniker": "E:\\Academics\\CanYouBreak\\My project\\Assets\\Free Wood Door Pack\\Script\\DoorTrigger.cs",
               "RelativeDocumentMoniker": "Assets\\Free Wood Door Pack\\Script\\DoorTrigger.cs",
@@ -67,7 +84,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 2,
+              "DocumentIndex": 3,
               "Title": "Door.cs",
               "DocumentMoniker": "E:\\Academics\\CanYouBreak\\My project\\Assets\\Free Wood Door Pack\\Script\\Door.cs",
               "RelativeDocumentMoniker": "Assets\\Free Wood Door Pack\\Script\\Door.cs",

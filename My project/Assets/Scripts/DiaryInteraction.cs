@@ -8,13 +8,25 @@ public class DiaryInteraction : MonoBehaviour
     [Header("Diary UI References")]
     public GameObject diaryCanvas;
     public Image diaryPage;
+    
+    [Header("Diary Pages (Before Call)")]
+    [Tooltip("Normal diary pages (Page 1, Page 2, Page 3, Page 4).")]
     public Sprite[] pages;
+
+    [Header("Diary Pages (After Phone Call)")]
+    [Tooltip("Single slot for Page 3 changed image (e.g. Page3changed.png).")]
+    public Sprite changedPage3;
+    [Tooltip("Optional: Complete list of changed pages after the phone call.")]
+    public Sprite[] changedPages;
 
     [Header("Player Movement")]
     public Behaviour playerMovement;
 
     [Header("Interaction Prompt Text")]
     public string promptText = "Press [F] to Read Diary";
+
+    // Global static flag indicating whether story changed after phone call
+    public static bool isStoryChanged = false;
 
     private bool playerNearby = false;
     private bool diaryOpen = false;
@@ -26,9 +38,33 @@ public class DiaryInteraction : MonoBehaviour
 
     void Start()
     {
+#if UNITY_EDITOR
+        // Auto-assign Page3changed if empty in editor
+        if (changedPage3 == null)
+        {
+            changedPage3 = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DiaryPages/Page3changed.png");
+        }
+        if (pages == null || pages.Length == 0)
+        {
+            pages = new Sprite[]
+            {
+                UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DiaryPages/Page1.png"),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DiaryPages/Page2.png"),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DiaryPages/Page3.png"),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/DiaryPages/Page4.png")
+            };
+        }
+#endif
+
         if (diaryCanvas != null)
         {
             diaryCanvas.SetActive(false);
+        }
+
+        // Auto-find player movement if not assigned
+        if (playerMovement == null)
+        {
+            playerMovement = FindFirstObjectByType<PlayerMovement>();
         }
 
         // Dynamically create prompt UI
@@ -83,6 +119,27 @@ public class DiaryInteraction : MonoBehaviour
         }
     }
 
+    private Sprite[] GetActivePages()
+    {
+        // If story has changed after the call, return changed pages
+        if (isStoryChanged)
+        {
+            if (changedPages != null && changedPages.Length > 0)
+            {
+                return changedPages;
+            }
+
+            if (changedPage3 != null && pages != null && pages.Length >= 3)
+            {
+                Sprite[] modified = (Sprite[])pages.Clone();
+                modified[2] = changedPage3; // Index 2 is Page 3
+                return modified;
+            }
+        }
+
+        return pages;
+    }
+
     void OpenDiary()
     {
         diaryOpen = true;
@@ -97,13 +154,20 @@ public class DiaryInteraction : MonoBehaviour
             diaryCanvas.SetActive(true);
         }
 
+        Sprite[] activePages = GetActivePages();
         currentPage = 0;
-        if (diaryPage != null && pages != null && pages.Length > 0)
+
+        if (diaryPage != null && activePages != null && activePages.Length > 0)
         {
-            diaryPage.sprite = pages[currentPage];
+            diaryPage.sprite = activePages[currentPage];
         }
 
         // Stop player movement
+        if (playerMovement == null)
+        {
+            playerMovement = FindFirstObjectByType<PlayerMovement>();
+        }
+
         if (playerMovement != null)
         {
             playerMovement.enabled = false;
@@ -113,7 +177,7 @@ public class DiaryInteraction : MonoBehaviour
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        Debug.Log("Diary OPENED");
+        Debug.Log($"Diary OPENED (Changed state: {isStoryChanged})");
     }
 
     void CloseDiary()
@@ -145,25 +209,63 @@ public class DiaryInteraction : MonoBehaviour
 
     public void NextPage()
     {
-        if (pages != null && currentPage < pages.Length - 1)
+        Sprite[] activePages = GetActivePages();
+
+        if (activePages != null && currentPage < activePages.Length - 1)
         {
             currentPage++;
             if (diaryPage != null)
             {
-                diaryPage.sprite = pages[currentPage];
+                diaryPage.sprite = activePages[currentPage];
             }
         }
     }
 
     public void PreviousPage()
     {
-        if (currentPage > 0)
+        Sprite[] activePages = GetActivePages();
+
+        if (currentPage > 0 && activePages != null)
         {
             currentPage--;
             if (diaryPage != null)
             {
+                diaryPage.sprite = activePages[currentPage];
+            }
+        }
+    }
+
+    public void TriggerDiaryChange()
+    {
+        isStoryChanged = true;
+        Debug.Log("[DiaryInteraction] Diary has been changed!");
+    }
+
+    public void SetPages(Sprite[] newPages)
+    {
+        if (newPages != null && newPages.Length > 0)
+        {
+            pages = newPages;
+            isStoryChanged = true;
+            if (diaryPage != null && currentPage < pages.Length)
+            {
                 diaryPage.sprite = pages[currentPage];
             }
+            Debug.Log("[DiaryInteraction] Diary pages updated with new sprite pages!");
+        }
+    }
+
+    public void SetPageSprite(int pageIndex, Sprite newSprite)
+    {
+        if (pages != null && pageIndex >= 0 && pageIndex < pages.Length && newSprite != null)
+        {
+            pages[pageIndex] = newSprite;
+            isStoryChanged = true;
+            if (diaryPage != null && currentPage == pageIndex)
+            {
+                diaryPage.sprite = pages[currentPage];
+            }
+            Debug.Log($"[DiaryInteraction] Diary Page {pageIndex + 1} updated to {newSprite.name}!");
         }
     }
 

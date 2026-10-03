@@ -7,10 +7,16 @@ using TMPro;
 public class PhoneInteraction : MonoBehaviour
 {
     [Header("Player Movement")]
+    [Tooltip("If true, freezes player in place during the call. If false, player can walk around while on the phone.")]
+    public bool freezePlayerDuringCall = false;
     public Behaviour playerMovement;
 
     [Header("Interaction Prompt Text")]
     public string promptText = "Press [F] to Pick Up Phone";
+
+    [Header("Events")]
+    public UnityEngine.Events.UnityEvent onPhoneOpened;
+    public UnityEngine.Events.UnityEvent onPhoneClosed;
 
     private bool playerNearby = false;
     private bool phoneOpen = false;
@@ -44,10 +50,18 @@ public class PhoneInteraction : MonoBehaviour
     [Header("Dialogue Script")]
     public List<DialogueNode> dialogueNodes = new List<DialogueNode>();
 
+    public bool oneTimeCallOnly = true;
+
     void Start()
     {
         // Setup default conversation data
         SetupDefaultDialogue();
+
+        // Auto-find player movement if not assigned
+        if (playerMovement == null)
+        {
+            playerMovement = FindFirstObjectByType<PlayerMovement>();
+        }
 
         // Create all Canvas & UI elements dynamically in code
         CreateDynamicUI();
@@ -61,16 +75,19 @@ public class PhoneInteraction : MonoBehaviour
 
     void Update()
     {
+        if (phoneOpen)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
+        }
+
         if (Keyboard.current == null) return;
 
-        // Check F key
+        // Check F key to open phone
         if (Keyboard.current.fKey.wasPressedThisFrame)
         {
-            if (phoneOpen)
-            {
-                ClosePhone();
-            }
-            else if (playerNearby)
+            if (playerNearby)
             {
                 OpenPhone();
             }
@@ -113,7 +130,12 @@ public class PhoneInteraction : MonoBehaviour
         currentNodeIndex = 0;
         DisplayNode(currentNodeIndex);
 
-        // Stop player movement
+        // Auto-find and Stop player movement completely (identical to Diary)
+        if (playerMovement == null)
+        {
+            playerMovement = FindFirstObjectByType<PlayerMovement>();
+        }
+
         if (playerMovement != null)
         {
             playerMovement.enabled = false;
@@ -123,7 +145,8 @@ public class PhoneInteraction : MonoBehaviour
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        Debug.Log("Phone OPENED");
+        Debug.Log("Phone OPENED (Player movement stopped, mouse enabled)");
+        onPhoneOpened?.Invoke();
     }
 
     public void ClosePhone()
@@ -131,7 +154,6 @@ public class PhoneInteraction : MonoBehaviour
         phoneOpen = false;
 
         if (phoneCanvasGO != null) phoneCanvasGO.SetActive(false);
-        if (playerNearby && pickupPromptGO != null) pickupPromptGO.SetActive(true);
 
         // Resume player movement
         if (playerMovement != null)
@@ -144,6 +166,18 @@ public class PhoneInteraction : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
 
         Debug.Log("Phone CLOSED");
+        onPhoneClosed?.Invoke();
+
+        if (oneTimeCallOnly)
+        {
+            if (pickupPromptGO != null) pickupPromptGO.SetActive(false);
+            this.enabled = false;
+            gameObject.SetActive(false);
+        }
+        else if (playerNearby && pickupPromptGO != null)
+        {
+            pickupPromptGO.SetActive(true);
+        }
     }
 
     private void DisplayNode(int index)
@@ -198,12 +232,13 @@ public class PhoneInteraction : MonoBehaviour
 
         Image img = btnObj.GetComponent<Image>();
         img.color = new Color(0.18f, 0.22f, 0.30f, 1f);
+        img.raycastTarget = true;
 
         Button btn = btnObj.GetComponent<Button>();
         ColorBlock colors = btn.colors;
         colors.normalColor = new Color(0.18f, 0.22f, 0.30f, 1f);
-        colors.highlightedColor = new Color(0.28f, 0.38f, 0.55f, 1f);
-        colors.pressedColor = new Color(0.12f, 0.15f, 0.22f, 1f);
+        colors.highlightedColor = new Color(0.32f, 0.45f, 0.65f, 1f);
+        colors.pressedColor = new Color(0.10f, 0.12f, 0.18f, 1f);
         colors.selectedColor = colors.highlightedColor;
         btn.colors = colors;
 
@@ -224,6 +259,7 @@ public class PhoneInteraction : MonoBehaviour
         tmp.alignment = TextAlignmentOptions.Left;
         tmp.verticalAlignment = VerticalAlignmentOptions.Middle;
         tmp.enableWordWrapping = true;
+        tmp.raycastTarget = false; // Don't block button clicks
 
         btn.onClick.AddListener(() => OnSelectChoice(targetNodeIndex));
     }
@@ -241,8 +277,33 @@ public class PhoneInteraction : MonoBehaviour
         }
     }
 
+    private void EnsureEventSystem()
+    {
+        if (UnityEngine.EventSystems.EventSystem.current == null)
+        {
+            GameObject esGO = new GameObject("EventSystem");
+            esGO.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            esGO.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+            Debug.Log("[PhoneInteraction] Auto-created EventSystem with InputSystemUIInputModule.");
+        }
+        else
+        {
+            var legacy = UnityEngine.EventSystems.EventSystem.current.GetComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            if (legacy != null)
+            {
+                Destroy(legacy);
+            }
+            if (UnityEngine.EventSystems.EventSystem.current.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>() == null)
+            {
+                UnityEngine.EventSystems.EventSystem.current.gameObject.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+            }
+        }
+    }
+
     private void CreateDynamicUI()
     {
+        EnsureEventSystem();
+
         // Prompt UI Canvas
         promptCanvasGO = new GameObject("PhonePromptCanvas");
         Canvas promptCanvas = promptCanvasGO.AddComponent<Canvas>();
@@ -269,6 +330,7 @@ public class PhoneInteraction : MonoBehaviour
 
         Image promptImg = pickupPromptGO.GetComponent<Image>();
         promptImg.color = new Color(0.12f, 0.15f, 0.22f, 0.9f);
+        promptImg.raycastTarget = true;
 
         Button promptBtn = pickupPromptGO.GetComponent<Button>();
         promptBtn.onClick.AddListener(OpenPhone);
@@ -287,6 +349,7 @@ public class PhoneInteraction : MonoBehaviour
         pTmp.color = Color.white;
         pTmp.alignment = TextAlignmentOptions.Center;
         pTmp.verticalAlignment = VerticalAlignmentOptions.Middle;
+        pTmp.raycastTarget = false;
 
         // Dialogue UI Canvas
         phoneCanvasGO = new GameObject("PhoneDialogueCanvas");
@@ -313,6 +376,7 @@ public class PhoneInteraction : MonoBehaviour
 
         Image bgImg = bgObj.GetComponent<Image>();
         bgImg.color = new Color(0.05f, 0.07f, 0.1f, 0.88f);
+        bgImg.raycastTarget = false; // Don't block clicks to children
 
         // Central Window
         GameObject centralBox = new GameObject("CentralBox", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -325,6 +389,7 @@ public class PhoneInteraction : MonoBehaviour
 
         Image cImg = centralBox.GetComponent<Image>();
         cImg.color = new Color(0.09f, 0.11f, 0.15f, 0.95f);
+        cImg.raycastTarget = false;
 
         // Left Panel (Sara Text)
         GameObject leftPanel = new GameObject("SaraPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -337,6 +402,7 @@ public class PhoneInteraction : MonoBehaviour
 
         Image lImg = leftPanel.GetComponent<Image>();
         lImg.color = new Color(0.14f, 0.17f, 0.24f, 1f);
+        lImg.raycastTarget = false;
 
         GameObject sTxtObj = new GameObject("SaraText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         sTxtObj.transform.SetParent(leftPanel.transform, false);
@@ -352,6 +418,7 @@ public class PhoneInteraction : MonoBehaviour
         saraTextUI.color = Color.white;
         saraTextUI.enableWordWrapping = true;
         saraTextUI.alignment = TextAlignmentOptions.TopLeft;
+        saraTextUI.raycastTarget = false;
 
         // Right Panel (Player Options Vertical Layout)
         GameObject rightPanel = new GameObject("OptionsPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(VerticalLayoutGroup));
@@ -364,6 +431,7 @@ public class PhoneInteraction : MonoBehaviour
 
         Image rImg = rightPanel.GetComponent<Image>();
         rImg.color = new Color(0.07f, 0.09f, 0.12f, 0.5f);
+        rImg.raycastTarget = false;
 
         VerticalLayoutGroup vlg = rightPanel.GetComponent<VerticalLayoutGroup>();
         vlg.padding = new RectOffset(20, 20, 20, 20);
