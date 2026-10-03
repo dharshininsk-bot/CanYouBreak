@@ -62,6 +62,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\Free Wood Door Pack\Script\Door.cs" />
+    <Compile Include="Assets\Scripts\PhoneInteraction.cs" />
     <Compile Include="Assets\Free Wood Door Pack\Script\FPSController.cs" />
     <Compile Include="Assets\Free Wood Door Pack\Script\DoorTrigger.cs" />
     <Compile Include="Assets\Scripts\DiaryInteraction.cs" />
