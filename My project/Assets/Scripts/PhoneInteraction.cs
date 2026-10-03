@@ -1,193 +1,78 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 
 public class PhoneInteraction : MonoBehaviour
 {
-    [System.Serializable]
-    public class DialogueChoice
-    {
-        [TextArea(1, 3)]
-        public string choiceText;
-        [Tooltip("Optional voice clip for the player when this option is chosen.")]
-        public AudioClip playerVoiceClip;
-    }
+    [Header("Player Movement")]
+    public Behaviour playerMovement;
 
-    public enum DialogueNodeType
+    [Header("Interaction Prompt Text")]
+    public string promptText = "Press [F] to Pick Up Phone";
+
+    private bool playerNearby = false;
+    private bool phoneOpen = false;
+    private int currentNodeIndex = 0;
+
+    // Generated UI references
+    private GameObject phoneCanvasGO;
+    private GameObject promptCanvasGO;
+    private GameObject pickupPromptGO;
+    private TextMeshProUGUI saraTextUI;
+    private Transform optionsContainerUI;
+
+    [System.Serializable]
+    public class ChoiceOption
     {
-        SpeakerLine,    // Standard line spoken by NPC/Sara
-        PlayerChoice    // Multiple choice buttons for the player
+        [TextArea(2, 4)]
+        public string optionText;
+        public int nextNodeIndex = -1; // -1 to hang up
     }
 
     [System.Serializable]
     public class DialogueNode
     {
-        public DialogueNodeType nodeType = DialogueNodeType.SpeakerLine;
-        
-        [Header("Speaker Line Settings")]
         public string speakerName = "Sara";
         [TextArea(2, 5)]
-        public string lineText;
-        [Tooltip("Voice clip for this line.")]
-        public AudioClip voiceClip;
-        [Tooltip("Fallback display time if no voice clip is provided.")]
-        public float duration = 3.5f;
-
-        [Header("Player Choice Settings (If nodeType == PlayerChoice)")]
-        public List<DialogueChoice> choices = new List<DialogueChoice>();
+        public string dialogueText;
+        public List<ChoiceOption> choices = new List<ChoiceOption>();
+        public int defaultNextNode = -1;
     }
 
-    [Header("UI References")]
-    [Tooltip("The main Canvas or Panel showing the phone call screen.")]
-    public GameObject phoneCallCanvas;
-    
-    [Tooltip("Text displaying speaker name (e.g., 'Sara' or 'Me').")]
-    public TMP_Text speakerNameText;
-    
-    [Tooltip("Text displaying dialogue subtitles / transcripts.")]
-    public TMP_Text dialogueBodyText;
-    
-    [Tooltip("Panel holding the choice buttons.")]
-    public GameObject choicePanel;
-    
-    [Tooltip("Pre-created choice buttons in your UI (supports 2, 3, or more buttons).")]
-    public Button[] choiceButtons;
-
-    [Tooltip("Optional: Interaction prompt UI (e.g., 'Press [F] to Answer').")]
-    public GameObject interactPromptUI;
-
-    [Header("Audio")]
-    public AudioSource audioSource;
-    public AudioClip callPickupSound;
-    public AudioClip callHangupSound;
-
-    [Header("Player Movement Reference")]
-    [Tooltip("Drag the player GameObject or PlayerMovement script here to freeze movement during call.")]
-    public Behaviour playerMovement;
-
-    [Header("Conversation Settings")]
-    [Tooltip("Typewriter speed (seconds per char). Set to 0 for instant text.")]
-    public float typingSpeed = 0.03f;
-    
-    [Tooltip("Pause (in seconds) after audio completes before moving forward.")]
-    public float delayBetweenLines = 0.8f;
-
-    [Tooltip("If true, the phone cannot be answered again after the call finishes.")]
-    public bool oneTimeCallOnly = true;
-
-    [Header("Conversation Nodes (Pre-configured)")]
-    public List<DialogueNode> conversation = new List<DialogueNode>();
-
-    [Header("Events")]
-    public UnityEvent onConversationStart;
-    public UnityEvent onConversationEnd;
-
-    // Internal state
-    private bool playerNearby = false;
-    private bool isCallActive = false;
-    private bool hasBeenAnswered = false;
-    private int currentNodeIndex = 0;
-    private Coroutine dialogueCoroutine;
-    private bool waitingForPlayerChoice = false;
-
-    void Reset()
-    {
-        // Populate the exact conversation requested by default
-        SetupDefaultConversation();
-    }
+    [Header("Dialogue Script")]
+    public List<DialogueNode> dialogueNodes = new List<DialogueNode>();
 
     void Start()
     {
-        if (phoneCallCanvas != null)
-            phoneCallCanvas.SetActive(false);
+        // Setup default conversation data
+        SetupDefaultDialogue();
 
-        if (choicePanel != null)
-            choicePanel.SetActive(false);
+        // Create all Canvas & UI elements dynamically in code
+        CreateDynamicUI();
 
-        if (interactPromptUI != null)
-            interactPromptUI.SetActive(false);
+        if (phoneCanvasGO != null) phoneCanvasGO.SetActive(false);
+        if (pickupPromptGO != null) pickupPromptGO.SetActive(false);
 
-        if (audioSource == null)
-            audioSource = GetComponent<AudioSource>() ?? GetComponentInParent<AudioSource>() ?? GetComponentInChildren<AudioSource>();
-
-        if (audioSource == null)
-            audioSource = gameObject.AddComponent<AudioSource>();
-
-        if (conversation == null || conversation.Count == 0)
-        {
-            SetupDefaultConversation();
-        }
-    }
-
-    void SetupDefaultConversation()
-    {
-        conversation = new List<DialogueNode>()
-        {
-            // 1. Sara speaks
-            new DialogueNode
-            {
-                nodeType = DialogueNodeType.SpeakerLine,
-                speakerName = "Sara",
-                lineText = "How are you? You took a sick leave today.",
-                duration = 3.0f
-            },
-            // 2. Player chooses between 2 options
-            new DialogueNode
-            {
-                nodeType = DialogueNodeType.PlayerChoice,
-                speakerName = "Me",
-                choices = new List<DialogueChoice>()
-                {
-                    new DialogueChoice { choiceText = "Fine, but my vision is still a little blurry. I booked an appointment to the doctor." },
-                    new DialogueChoice { choiceText = "I have to go to hospital to get it checked." }
-                }
-            },
-            // 3. Sara speaks
-            new DialogueNode
-            {
-                nodeType = DialogueNodeType.SpeakerLine,
-                speakerName = "Sara",
-                lineText = "Take care, take your boyfriend to the hospital with you. And what's his name?",
-                duration = 4.0f
-            },
-            // 4. Player chooses between 3 options
-            new DialogueNode
-            {
-                nodeType = DialogueNodeType.PlayerChoice,
-                speakerName = "Me",
-                choices = new List<DialogueChoice>()
-                {
-                    new DialogueChoice { choiceText = "Deyan" },
-                    new DialogueChoice { choiceText = "Delan" },
-                    new DialogueChoice { choiceText = "..." }
-                }
-            },
-            // 5. Sara concludes
-            new DialogueNode
-            {
-                nodeType = DialogueNodeType.SpeakerLine,
-                speakerName = "Sara",
-                lineText = "Okay, bye, I got caught up with a work here.",
-                duration = 3.2f
-            }
-        };
+        Cursor.visible = false;
+        Cursor.lockState = CursorLockMode.Locked;
     }
 
     void Update()
     {
-        if (Keyboard.current == null)
-            return;
+        if (Keyboard.current == null) return;
 
-        // Press F to answer phone
+        // Check F key
         if (Keyboard.current.fKey.wasPressedThisFrame)
         {
-            if (!isCallActive && playerNearby && (!oneTimeCallOnly || !hasBeenAnswered))
+            if (phoneOpen)
             {
-                StartPhoneCall();
+                ClosePhone();
+            }
+            else if (playerNearby)
+            {
+                OpenPhone();
             }
         }
     }
@@ -197,11 +82,11 @@ public class PhoneInteraction : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             playerNearby = true;
-            if (!isCallActive && (!oneTimeCallOnly || !hasBeenAnswered))
+            if (!phoneOpen && pickupPromptGO != null)
             {
-                if (interactPromptUI != null)
-                    interactPromptUI.SetActive(true);
+                pickupPromptGO.SetActive(true);
             }
+            Debug.Log("Player entered phone interaction zone");
         }
     }
 
@@ -210,252 +95,335 @@ public class PhoneInteraction : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             playerNearby = false;
-            if (interactPromptUI != null)
-                interactPromptUI.SetActive(false);
+            if (pickupPromptGO != null)
+            {
+                pickupPromptGO.SetActive(false);
+            }
+            Debug.Log("Player left phone interaction zone");
         }
     }
 
-    public void StartPhoneCall()
+    public void OpenPhone()
     {
-        if (isCallActive) return;
+        phoneOpen = true;
 
-        isCallActive = true;
-        hasBeenAnswered = true;
-        waitingForPlayerChoice = false;
+        if (pickupPromptGO != null) pickupPromptGO.SetActive(false);
+        if (phoneCanvasGO != null) phoneCanvasGO.SetActive(true);
 
-        if (interactPromptUI != null)
-            interactPromptUI.SetActive(false);
-
-        if (phoneCallCanvas != null)
-            phoneCallCanvas.SetActive(true);
-
-        if (choicePanel != null)
-            choicePanel.SetActive(false);
-
-        // Freeze player movement
-        if (playerMovement != null)
-            playerMovement.enabled = false;
-
-        // Show mouse cursor for interacting with dialogue choices
-        Cursor.visible = true;
-        Cursor.lockState = CursorLockMode.None;
-
-        if (callPickupSound != null && audioSource != null)
-        {
-            audioSource.PlayOneShot(callPickupSound);
-        }
-
-        onConversationStart?.Invoke();
-
-        if (dialogueCoroutine != null)
-            StopCoroutine(dialogueCoroutine);
-
-        dialogueCoroutine = StartCoroutine(RunConversationRoutine());
-    }
-
-    private IEnumerator RunConversationRoutine()
-    {
         currentNodeIndex = 0;
+        DisplayNode(currentNodeIndex);
 
-        while (currentNodeIndex < conversation.Count)
+        // Stop player movement
+        if (playerMovement != null)
         {
-            DialogueNode node = conversation[currentNodeIndex];
-
-            if (node.nodeType == DialogueNodeType.SpeakerLine)
-            {
-                // Hide choice buttons during NPC speech
-                if (choicePanel != null)
-                    choicePanel.SetActive(false);
-
-                // Update Speaker Title
-                if (speakerNameText != null)
-                    speakerNameText.text = node.speakerName;
-
-                // Play voice clip if assigned
-                float waitTime = node.duration;
-                if (node.voiceClip != null && audioSource != null)
-                {
-                    audioSource.clip = node.voiceClip;
-                    audioSource.Play();
-                    waitTime = node.voiceClip.length;
-                }
-
-                // Show subtitle with typewriter effect
-                if (dialogueBodyText != null)
-                {
-                    if (typingSpeed > 0f)
-                        yield return StartCoroutine(TypeText(node.lineText));
-                    else
-                        dialogueBodyText.text = node.lineText;
-                }
-
-                // Wait for voice clip / duration to finish
-                yield return new WaitForSeconds(Mathf.Max(waitTime, 1f));
-                yield return new WaitForSeconds(delayBetweenLines);
-
-                currentNodeIndex++;
-            }
-            else if (node.nodeType == DialogueNodeType.PlayerChoice)
-            {
-                // Display choices and pause until player selects an option
-                if (speakerNameText != null)
-                    speakerNameText.text = node.speakerName;
-
-                if (dialogueBodyText != null)
-                    dialogueBodyText.text = "";
-
-                ShowChoices(node.choices);
-                waitingForPlayerChoice = true;
-
-                // Wait until the player clicks one of the buttons
-                while (waitingForPlayerChoice)
-                {
-                    yield return null;
-                }
-
-                currentNodeIndex++;
-            }
+            playerMovement.enabled = false;
         }
 
-        EndPhoneCall();
-    }
-
-    private void ShowChoices(List<DialogueChoice> choices)
-    {
-        if (choicePanel != null)
-            choicePanel.SetActive(true);
-
-        // Ensure cursor is visible
+        // Show mouse cursor
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        // Auto-find buttons if not assigned in Inspector
-        if ((choiceButtons == null || choiceButtons.Length == 0) && choicePanel != null)
-        {
-            choiceButtons = choicePanel.GetComponentsInChildren<Button>(true);
-        }
-
-        if (choiceButtons == null || choiceButtons.Length == 0)
-        {
-            Debug.LogWarning("PhoneInteraction: No choice buttons assigned or found in ChoicePanel!");
-            return;
-        }
-
-        for (int i = 0; i < choiceButtons.Length; i++)
-        {
-            if (i < choices.Count)
-            {
-                choiceButtons[i].gameObject.SetActive(true);
-                
-                // Set button text (supports TMP_Text or legacy Text)
-                TMP_Text btnText = choiceButtons[i].GetComponentInChildren<TMP_Text>(true);
-                if (btnText != null)
-                {
-                    btnText.text = $"{i + 1}. {choices[i].choiceText}";
-                    btnText.enableWordWrapping = true;
-                }
-                else
-                {
-                    Text legacyText = choiceButtons[i].GetComponentInChildren<Text>(true);
-                    if (legacyText != null)
-                    {
-                        legacyText.text = $"{i + 1}. {choices[i].choiceText}";
-                    }
-                }
-
-                int choiceIndex = i;
-                choiceButtons[i].onClick.RemoveAllListeners();
-                choiceButtons[i].onClick.AddListener(() => OnChoiceSelected(choices[choiceIndex]));
-            }
-            else
-            {
-                choiceButtons[i].gameObject.SetActive(false);
-            }
-        }
+        Debug.Log("Phone OPENED");
     }
 
-    private void OnChoiceSelected(DialogueChoice chosenOption)
+    public void ClosePhone()
     {
-        if (!waitingForPlayerChoice) return;
+        phoneOpen = false;
 
-        // Hide choice buttons immediately
-        if (choicePanel != null)
-            choicePanel.SetActive(false);
-
-        StartCoroutine(ProcessPlayerChoice(chosenOption));
-    }
-
-    private IEnumerator ProcessPlayerChoice(DialogueChoice chosenOption)
-    {
-        // Show player's selected text in subtitles
-        if (dialogueBodyText != null)
-            dialogueBodyText.text = $"\"{chosenOption.choiceText}\"";
-
-        float waitTime = 1.5f;
-
-        // Play player voice clip if present
-        if (chosenOption.playerVoiceClip != null && audioSource != null)
-        {
-            audioSource.clip = chosenOption.playerVoiceClip;
-            audioSource.Play();
-            waitTime = chosenOption.playerVoiceClip.length;
-        }
-
-        yield return new WaitForSeconds(waitTime);
-
-        // Signal routine to proceed to the next dialogue line
-        waitingForPlayerChoice = false;
-    }
-
-    private IEnumerator TypeText(string text)
-    {
-        dialogueBodyText.text = "";
-        for (int i = 0; i < text.Length; i++)
-        {
-            dialogueBodyText.text += text[i];
-            yield return new WaitForSeconds(typingSpeed);
-        }
-    }
-
-    public void EndPhoneCall()
-    {
-        if (dialogueCoroutine != null)
-        {
-            StopCoroutine(dialogueCoroutine);
-            dialogueCoroutine = null;
-        }
-
-        if (audioSource != null && audioSource.isPlaying)
-        {
-            audioSource.Stop();
-        }
-
-        if (callHangupSound != null && audioSource != null)
-        {
-            audioSource.PlayOneShot(callHangupSound);
-        }
-
-        if (choicePanel != null)
-            choicePanel.SetActive(false);
-
-        if (phoneCallCanvas != null)
-            phoneCallCanvas.SetActive(false);
-
-        if (interactPromptUI != null && playerNearby && (!oneTimeCallOnly || !hasBeenAnswered))
-            interactPromptUI.SetActive(true);
+        if (phoneCanvasGO != null) phoneCanvasGO.SetActive(false);
+        if (playerNearby && pickupPromptGO != null) pickupPromptGO.SetActive(true);
 
         // Resume player movement
         if (playerMovement != null)
+        {
             playerMovement.enabled = true;
+        }
 
-        // Relock cursor for FPS gameplay
+        // Hide mouse cursor
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
 
-        isCallActive = false;
-        waitingForPlayerChoice = false;
+        Debug.Log("Phone CLOSED");
+    }
 
-        onConversationEnd?.Invoke();
-        Debug.Log("Phone conversation finished.");
+    private void DisplayNode(int index)
+    {
+        if (index < 0 || index >= dialogueNodes.Count)
+        {
+            ClosePhone();
+            return;
+        }
+
+        DialogueNode node = dialogueNodes[index];
+
+        // Left Side: Sara Dialogue
+        if (saraTextUI != null)
+        {
+            saraTextUI.text = $"<color=#66B2FF><b><size=125%>{node.speakerName}</size></b></color>\n\n{node.dialogueText}";
+        }
+
+        // Right Side: Clear previous buttons & generate new choice buttons
+        if (optionsContainerUI != null)
+        {
+            foreach (Transform child in optionsContainerUI)
+            {
+                Destroy(child.gameObject);
+            }
+
+            if (node.choices != null && node.choices.Count > 0)
+            {
+                for (int i = 0; i < node.choices.Count; i++)
+                {
+                    ChoiceOption choice = node.choices[i];
+                    CreateOptionButton(choice.optionText, choice.nextNodeIndex);
+                }
+            }
+            else
+            {
+                string nextLabel = (node.defaultNextNode == -1) ? "Bye" : "Continue";
+                CreateOptionButton(nextLabel, node.defaultNextNode);
+            }
+        }
+    }
+
+    private void CreateOptionButton(string labelText, int targetNodeIndex)
+    {
+        GameObject btnObj = new GameObject("ChoiceButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button), typeof(LayoutElement));
+        btnObj.transform.SetParent(optionsContainerUI, false);
+
+        LayoutElement le = btnObj.GetComponent<LayoutElement>();
+        le.minHeight = 65f;
+        le.preferredHeight = 75f;
+        le.flexibleWidth = 1f;
+
+        Image img = btnObj.GetComponent<Image>();
+        img.color = new Color(0.18f, 0.22f, 0.30f, 1f);
+
+        Button btn = btnObj.GetComponent<Button>();
+        ColorBlock colors = btn.colors;
+        colors.normalColor = new Color(0.18f, 0.22f, 0.30f, 1f);
+        colors.highlightedColor = new Color(0.28f, 0.38f, 0.55f, 1f);
+        colors.pressedColor = new Color(0.12f, 0.15f, 0.22f, 1f);
+        colors.selectedColor = colors.highlightedColor;
+        btn.colors = colors;
+
+        GameObject txtObj = new GameObject("BtnText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        txtObj.transform.SetParent(btnObj.transform, false);
+
+        RectTransform txtRect = txtObj.GetComponent<RectTransform>();
+        txtRect.anchorMin = Vector2.zero;
+        txtRect.anchorMax = Vector2.one;
+        txtRect.sizeDelta = Vector2.zero;
+        txtRect.offsetMin = new Vector2(15, 10);
+        txtRect.offsetMax = new Vector2(-15, -10);
+
+        TextMeshProUGUI tmp = txtObj.GetComponent<TextMeshProUGUI>();
+        tmp.text = labelText;
+        tmp.fontSize = 20;
+        tmp.color = Color.white;
+        tmp.alignment = TextAlignmentOptions.Left;
+        tmp.verticalAlignment = VerticalAlignmentOptions.Middle;
+        tmp.enableWordWrapping = true;
+
+        btn.onClick.AddListener(() => OnSelectChoice(targetNodeIndex));
+    }
+
+    private void OnSelectChoice(int targetIndex)
+    {
+        if (targetIndex == -1)
+        {
+            ClosePhone();
+        }
+        else
+        {
+            currentNodeIndex = targetIndex;
+            DisplayNode(currentNodeIndex);
+        }
+    }
+
+    private void CreateDynamicUI()
+    {
+        // Prompt UI Canvas
+        promptCanvasGO = new GameObject("PhonePromptCanvas");
+        Canvas promptCanvas = promptCanvasGO.AddComponent<Canvas>();
+        promptCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        promptCanvas.sortingOrder = 998;
+
+        CanvasScaler promptScaler = promptCanvasGO.AddComponent<CanvasScaler>();
+        promptScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        promptScaler.referenceResolution = new Vector2(1920, 1080);
+        promptScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        promptScaler.matchWidthOrHeight = 0.5f;
+
+        promptCanvasGO.AddComponent<GraphicRaycaster>();
+
+        // 1. Pickup Prompt Popup ("Press [F] to Pick Up Phone")
+        pickupPromptGO = new GameObject("PickupPrompt", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        pickupPromptGO.transform.SetParent(promptCanvasGO.transform, false);
+
+        RectTransform promptRect = pickupPromptGO.GetComponent<RectTransform>();
+        promptRect.anchorMin = new Vector2(0.5f, 0.15f);
+        promptRect.anchorMax = new Vector2(0.5f, 0.15f);
+        promptRect.pivot = new Vector2(0.5f, 0.5f);
+        promptRect.sizeDelta = new Vector2(320, 60);
+
+        Image promptImg = pickupPromptGO.GetComponent<Image>();
+        promptImg.color = new Color(0.12f, 0.15f, 0.22f, 0.9f);
+
+        Button promptBtn = pickupPromptGO.GetComponent<Button>();
+        promptBtn.onClick.AddListener(OpenPhone);
+
+        GameObject pTxtObj = new GameObject("PromptText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        pTxtObj.transform.SetParent(pickupPromptGO.transform, false);
+
+        RectTransform pTxtRect = pTxtObj.GetComponent<RectTransform>();
+        pTxtRect.anchorMin = Vector2.zero;
+        pTxtRect.anchorMax = Vector2.one;
+        pTxtRect.sizeDelta = Vector2.zero;
+
+        TextMeshProUGUI pTmp = pTxtObj.GetComponent<TextMeshProUGUI>();
+        pTmp.text = promptText;
+        pTmp.fontSize = 20;
+        pTmp.color = Color.white;
+        pTmp.alignment = TextAlignmentOptions.Center;
+        pTmp.verticalAlignment = VerticalAlignmentOptions.Middle;
+
+        // Dialogue UI Canvas
+        phoneCanvasGO = new GameObject("PhoneDialogueCanvas");
+        Canvas canvas = phoneCanvasGO.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 999;
+
+        CanvasScaler scaler = phoneCanvasGO.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+
+        phoneCanvasGO.AddComponent<GraphicRaycaster>();
+
+        // Fullscreen Background Overlay
+        GameObject bgObj = new GameObject("BackgroundOverlay", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        bgObj.transform.SetParent(phoneCanvasGO.transform, false);
+
+        RectTransform bgRect = bgObj.GetComponent<RectTransform>();
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        bgRect.sizeDelta = Vector2.zero;
+
+        Image bgImg = bgObj.GetComponent<Image>();
+        bgImg.color = new Color(0.05f, 0.07f, 0.1f, 0.88f);
+
+        // Central Window
+        GameObject centralBox = new GameObject("CentralBox", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        centralBox.transform.SetParent(bgObj.transform, false);
+
+        RectTransform cRect = centralBox.GetComponent<RectTransform>();
+        cRect.anchorMin = new Vector2(0.12f, 0.18f);
+        cRect.anchorMax = new Vector2(0.88f, 0.82f);
+        cRect.sizeDelta = Vector2.zero;
+
+        Image cImg = centralBox.GetComponent<Image>();
+        cImg.color = new Color(0.09f, 0.11f, 0.15f, 0.95f);
+
+        // Left Panel (Sara Text)
+        GameObject leftPanel = new GameObject("SaraPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        leftPanel.transform.SetParent(centralBox.transform, false);
+
+        RectTransform lRect = leftPanel.GetComponent<RectTransform>();
+        lRect.anchorMin = new Vector2(0.02f, 0.04f);
+        lRect.anchorMax = new Vector2(0.48f, 0.96f);
+        lRect.sizeDelta = Vector2.zero;
+
+        Image lImg = leftPanel.GetComponent<Image>();
+        lImg.color = new Color(0.14f, 0.17f, 0.24f, 1f);
+
+        GameObject sTxtObj = new GameObject("SaraText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        sTxtObj.transform.SetParent(leftPanel.transform, false);
+
+        RectTransform sTxtRect = sTxtObj.GetComponent<RectTransform>();
+        sTxtRect.anchorMin = Vector2.zero;
+        sTxtRect.anchorMax = Vector2.one;
+        sTxtRect.offsetMin = new Vector2(25, 25);
+        sTxtRect.offsetMax = new Vector2(-25, -25);
+
+        saraTextUI = sTxtObj.GetComponent<TextMeshProUGUI>();
+        saraTextUI.fontSize = 24;
+        saraTextUI.color = Color.white;
+        saraTextUI.enableWordWrapping = true;
+        saraTextUI.alignment = TextAlignmentOptions.TopLeft;
+
+        // Right Panel (Player Options Vertical Layout)
+        GameObject rightPanel = new GameObject("OptionsPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(VerticalLayoutGroup));
+        rightPanel.transform.SetParent(centralBox.transform, false);
+
+        RectTransform rRect = rightPanel.GetComponent<RectTransform>();
+        rRect.anchorMin = new Vector2(0.52f, 0.04f);
+        rRect.anchorMax = new Vector2(0.98f, 0.96f);
+        rRect.sizeDelta = Vector2.zero;
+
+        Image rImg = rightPanel.GetComponent<Image>();
+        rImg.color = new Color(0.07f, 0.09f, 0.12f, 0.5f);
+
+        VerticalLayoutGroup vlg = rightPanel.GetComponent<VerticalLayoutGroup>();
+        vlg.padding = new RectOffset(20, 20, 20, 20);
+        vlg.spacing = 15;
+        vlg.childAlignment = TextAnchor.UpperCenter;
+        vlg.childControlWidth = true;
+        vlg.childControlHeight = false;
+        vlg.childForceExpandWidth = true;
+
+        optionsContainerUI = rightPanel.transform;
+    }
+
+    private void SetupDefaultDialogue()
+    {
+        dialogueNodes = new List<DialogueNode>
+        {
+            new DialogueNode
+            {
+                speakerName = "Sara",
+                dialogueText = "How are you? You took a sick leave today.",
+                choices = new List<ChoiceOption>
+                {
+                    new ChoiceOption { optionText = "Fine, but my vision is still a little blurry. I booked an appointment with the doctor.", nextNodeIndex = 1 },
+                    new ChoiceOption { optionText = "It's still a little blurry... I think I should get it checked.", nextNodeIndex = 1 }
+                }
+            },
+            new DialogueNode
+            {
+                speakerName = "Sara",
+                dialogueText = "You definitely should. Take your boyfriend with you. He can keep an eye on you.",
+                choices = new List<ChoiceOption>(),
+                defaultNextNode = 2
+            },
+            new DialogueNode
+            {
+                speakerName = "Sara",
+                dialogueText = "Wait... what's his name again?",
+                choices = new List<ChoiceOption>
+                {
+                    new ChoiceOption { optionText = "Deyan.", nextNodeIndex = 3 },
+                    new ChoiceOption { optionText = "Delan.", nextNodeIndex = 3 },
+                    new ChoiceOption { optionText = "...Deyan?\nYeah. Deyan.", nextNodeIndex = 3 }
+                }
+            },
+            new DialogueNode
+            {
+                speakerName = "Sara",
+                dialogueText = "Right. Deyan.",
+                choices = new List<ChoiceOption>(),
+                defaultNextNode = 4
+            },
+            new DialogueNode
+            {
+                speakerName = "Sara",
+                dialogueText = "Okay, I'll let you go. I got caught up with work here. Bye!",
+                choices = new List<ChoiceOption>
+                {
+                    new ChoiceOption { optionText = "Bye.", nextNodeIndex = -1 }
+                }
+            }
+        };
     }
 }
