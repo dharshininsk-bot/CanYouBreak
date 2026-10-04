@@ -46,10 +46,21 @@ public class RandomWanderer : MonoBehaviour
 
     [Tooltip("Physical radius of the monster in meters. Increasing this prevents arms, shoulders, and body from penetrating walls.")]
     [Range(0.3f, 1.5f)]
-    public float monsterBodyRadius = 0.65f;
+    public float monsterBodyRadius = 0.75f;
 
     [Tooltip("Height of the monster in meters.")]
     public float monsterHeight = 2.0f;
+
+    [Header("Active Wall Repulsion (Anti-Clipping)")]
+    [Tooltip("If true, shoots horizontal sensory rays around arms/shoulders to actively push the monster away from walls in real-time.")]
+    public bool enableWallRepulsion = true;
+
+    [Range(0.4f, 1.8f)]
+    [Tooltip("Safe clearance distance in meters to keep shoulders and arms away from walls.")]
+    public float wallClearanceDistance = 0.85f;
+
+    [Tooltip("Vertical height of shoulder/arm sensory raycasts.")]
+    public float sensoryRayHeight = 1.1f;
 
     [Header("Story Flow Requirement")]
     [Tooltip("If true, the monster will only start wandering or chasing after the face selection task is completed.")]
@@ -412,8 +423,68 @@ public class RandomWanderer : MonoBehaviour
         return origin;
     }
 
+    void LateUpdate()
+    {
+        if (!enableWallRepulsion || agent == null || !agent.isOnNavMesh) return;
+
+        Vector3 rayOrigin = transform.position + Vector3.up * sensoryRayHeight;
+        Vector3 repulsionOffset = Vector3.zero;
+
+        // 8 directional sensory rays around the monster (Front, Back, Left, Right, Diagonals)
+        Vector3[] directions = new Vector3[]
+        {
+            transform.forward,
+            -transform.forward,
+            transform.right,
+            -transform.right,
+            (transform.forward + transform.right).normalized,
+            (transform.forward - transform.right).normalized,
+            (-transform.forward + transform.right).normalized,
+            (-transform.forward - transform.right).normalized
+        };
+
+        for (int i = 0; i < directions.Length; i++)
+        {
+            Vector3 dir = directions[i];
+            if (Physics.Raycast(rayOrigin, dir, out RaycastHit hit, wallClearanceDistance, ~0, QueryTriggerInteraction.Ignore))
+            {
+                // Skip player or self
+                if (playerTransform != null && (hit.transform == playerTransform || hit.transform.IsChildOf(playerTransform))) continue;
+                if (hit.transform == transform || hit.transform.IsChildOf(transform)) continue;
+
+                float penetration = wallClearanceDistance - hit.distance;
+                if (penetration > 0f)
+                {
+                    repulsionOffset += hit.normal * penetration;
+                }
+            }
+        }
+
+        // Apply smooth corrective repulsion away from walls
+        if (repulsionOffset.sqrMagnitude > 0.0001f)
+        {
+            repulsionOffset.y = 0f;
+            Vector3 targetPos = transform.position + repulsionOffset;
+
+            if (NavMesh.SamplePosition(targetPos, out NavMeshHit navHit, 0.8f, NavMesh.AllAreas))
+            {
+                transform.position = Vector3.Lerp(transform.position, navHit.position, Time.deltaTime * 14.0f);
+                agent.nextPosition = transform.position;
+            }
+            else
+            {
+                transform.position = Vector3.Lerp(transform.position, targetPos, Time.deltaTime * 14.0f);
+                agent.nextPosition = transform.position;
+            }
+        }
+    }
+
     private void OnDrawGizmosSelected()
     {
+        // Wall clearance boundary
+        Gizmos.color = new Color(0.2f, 0.8f, 1f, 0.4f);
+        Gizmos.DrawWireSphere(transform.position + Vector3.up * sensoryRayHeight, wallClearanceDistance);
+
         // Attack range
         Gizmos.color = new Color(1f, 0.1f, 0.1f, 0.6f);
         Gizmos.DrawWireSphere(transform.position, attackDistance);
