@@ -64,6 +64,7 @@
     <Compile Include="Assets\Free Wood Door Pack\Script\Door.cs" />
     <Compile Include="Assets\Scripts\WashingMachineInteraction.cs" />
     <Compile Include="Assets\Scripts\PlayerHealth.cs" />
+    <Compile Include="Assets\Scripts\IntroSlideshowManager.cs" />
     <Compile Include="Assets\Scripts\PhoneInteraction.cs" />
     <Compile Include="Assets\Scripts\FaceSelectionUI.cs" />
     <Compile Include="Assets\Scripts\PeripheralVisionEffect.cs" />
