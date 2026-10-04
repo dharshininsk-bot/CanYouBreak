@@ -12,6 +12,10 @@ public class RandomWanderer : MonoBehaviour
     public float chaseDuration = 5f;
     public Transform playerTransform;
 
+    [Header("Story Flow Requirement")]
+    [Tooltip("If true, the monster will only start wandering or chasing after the face selection task is completed.")]
+    public bool requireFaceSelectionCompleted = true;
+
     private NavMeshAgent agent;
     private float wanderTimerCounter;
     private float chaseTimerCounter;
@@ -32,11 +36,27 @@ public class RandomWanderer : MonoBehaviour
             }
         }
 
-        SetNewDestination(); // Force a destination set immediately on start
+        if (!requireFaceSelectionCompleted || StoryFlowManager.isMonsterSpawned)
+        {
+            SetNewDestination();
+        }
+    }
+
+    void OnEnable()
+    {
+        if (agent == null) agent = GetComponent<NavMeshAgent>();
+        if (!requireFaceSelectionCompleted || StoryFlowManager.isMonsterSpawned)
+        {
+            SetNewDestination();
+        }
     }
 
     void Update()
     {
+        if (requireFaceSelectionCompleted && !StoryFlowManager.isMonsterSpawned)
+        {
+            return;
+        }
         // 1. Check distance to player if player transform is available
         if (playerTransform == null)
         {

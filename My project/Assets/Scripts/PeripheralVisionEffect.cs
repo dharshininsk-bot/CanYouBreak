@@ -22,6 +22,13 @@ public class PeripheralVisionEffect : MonoBehaviour
     [Header("Phase 3: Post-Sketch 30s Full Tunnel to Black")]
     [Tooltip("Time in seconds after completing drawing to tunnel completely into 100% pitch black.")]
     public float finalTunnelDuration = 30.0f;
+    [Tooltip("How many seconds the screen stays completely black before reopening the vision for the monster reveal.")]
+    public float blackoutHoldDuration = 1.0f;
+    [Tooltip("Time in seconds to smoothly reopen vision so the monster and lit environment become visible in the dark.")]
+    public float visionReopenDuration = 1.5f;
+    [Tooltip("Remaining darkness on the edges after reopening (0 = fully clear, 0.25 = subtle horror vignette).")]
+    [Range(0f, 1f)]
+    public float postBlackoutIntensity = 0.2f;
 
     [Header("Heartbeat / Dizziness Pulse")]
     public bool enablePulse = true;
@@ -192,8 +199,66 @@ public class PeripheralVisionEffect : MonoBehaviour
         currentSmoothness = 0.01f;
         currentDarkness = 1.0f;
 
-        Debug.Log("[PeripheralVisionEffect] Vision has FULLY blacked out (100% pitch black).");
+        Debug.Log("[PeripheralVisionEffect] Vision has FULLY blacked out (100% pitch black). Triggering climax...");
         onFullBlackoutReached?.Invoke();
+
+        // 1. Hold total pitch black screen for dramatic tension (lights turn off & monster spawns)
+        if (blackoutHoldDuration > 0f)
+        {
+            yield return new WaitForSeconds(blackoutHoldDuration);
+        }
+
+        // 2. Smoothly reopen the vision tunnel so the player can see the monster and illuminated surroundings in the dark room!
+        float reopenTimer = 0f;
+        while (reopenTimer < visionReopenDuration)
+        {
+            reopenTimer += Time.deltaTime;
+            float t = reopenTimer / visionReopenDuration;
+
+            currentRadius = Mathf.Lerp(0.0f, 0.85f, t);
+            currentSmoothness = Mathf.Lerp(0.01f, 0.65f, t);
+            currentDarkness = Mathf.Lerp(1.0f, postBlackoutIntensity, t);
+
+            yield return null;
+        }
+
+        currentRadius = 0.85f;
+        currentSmoothness = 0.65f;
+        currentDarkness = postBlackoutIntensity;
+        currentTunnelProgress = 0f;
+
+        Debug.Log("[PeripheralVisionEffect] Vision reopened! Monster and illuminated surroundings are now clearly visible.");
+    }
+
+    /// <summary>
+    /// Instantly or smoothly clears the 2D vignette overlay to full clear vision
+    /// </summary>
+    public void ClearBlackout(float fadeDuration = 1.5f)
+    {
+        if (activeTransitionCoroutine != null)
+            StopCoroutine(activeTransitionCoroutine);
+
+        activeTransitionCoroutine = StartCoroutine(ClearBlackoutRoutine(fadeDuration));
+    }
+
+    private IEnumerator ClearBlackoutRoutine(float duration)
+    {
+        float startDarkness = currentDarkness;
+        float startRadius = currentRadius;
+        float timer = 0f;
+
+        while (timer < duration)
+        {
+            timer += Time.deltaTime;
+            float t = timer / duration;
+            currentDarkness = Mathf.Lerp(startDarkness, postBlackoutIntensity, t);
+            currentRadius = Mathf.Lerp(startRadius, 0.85f, t);
+            yield return null;
+        }
+
+        currentDarkness = postBlackoutIntensity;
+        currentRadius = 0.85f;
+        currentSmoothness = 0.65f;
     }
 
     private void SetupURPVolume()

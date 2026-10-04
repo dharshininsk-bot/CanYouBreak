@@ -7,6 +7,10 @@ public class MonsterMovement : MonoBehaviour
     public float moveSpeed = 3.0f;
     public float rotationSpeed = 10.0f;
 
+    [Header("Story Flow Requirement")]
+    [Tooltip("If true, the monster cannot move until the face selection task is completed.")]
+    public bool requireFaceSelectionCompleted = true;
+
     private Animator animator;
 
     void Start()
@@ -16,6 +20,12 @@ public class MonsterMovement : MonoBehaviour
 
     void Update()
     {
+        if (requireFaceSelectionCompleted && !StoryFlowManager.isMonsterSpawned)
+        {
+            if (animator != null) animator.speed = 0.0f;
+            return;
+        }
+
         // 1. Read Keyboard Input (WASD / Arrow Keys)
         float moveX = 0f;
         float moveZ = 0f;

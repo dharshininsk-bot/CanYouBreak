@@ -6600,8 +6600,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 34ca0b31593d61a4b9441d6d96c138dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DoorOpener
-  obstacle: {fileID: 0}
-  doorAnimator: {fileID: 0}
 --- !u!208 &862124567
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -8991,8 +8989,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 34ca0b31593d61a4b9441d6d96c138dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DoorOpener
-  obstacle: {fileID: 0}
-  doorAnimator: {fileID: 0}
 --- !u!1001 &1114661103
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12902,9 +12898,10 @@ MonoBehaviour:
   visionEffect: {fileID: 0}
   roomLightsToTurnOff: []
   redMonsterLight: {fileID: 0}
-  monsterGameObject: {fileID: 0}
+  monsterGameObject: {fileID: 1962205999}
   monsterAudioClip: {fileID: 0}
   monsterAudioSource: {fileID: 0}
+  spawnMonsterImmediatelyOnFaceSelected: 1
 --- !u!4 &1620206441
 Transform:
   m_ObjectHideFlags: 0
@@ -12937,8 +12934,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 34ca0b31593d61a4b9441d6d96c138dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DoorOpener
-  obstacle: {fileID: 0}
-  doorAnimator: {fileID: 0}
 --- !u!208 &1627692744
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -13073,8 +13068,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 34ca0b31593d61a4b9441d6d96c138dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DoorOpener
-  obstacle: {fileID: 0}
-  doorAnimator: {fileID: 0}
 --- !u!1 &1649356986
 GameObject:
   m_ObjectHideFlags: 0
@@ -14355,7 +14348,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!212 &1798920407
 SpriteRenderer:
   serializedVersion: 2
@@ -14424,7 +14417,7 @@ Transform:
   m_GameObject: {fileID: 1798920406}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: -0.7071068, w: 0}
-  m_LocalPosition: {x: -4.387, y: 0.356, z: -6.076}
+  m_LocalPosition: {x: -4.197, y: 0.356, z: -6.076}
   m_LocalScale: {x: 0.020577062, y: 0.020577062, z: 0.020577062}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -15759,6 +15752,7 @@ MonoBehaviour:
   detectionDistance: 3.43
   chaseDuration: 5
   playerTransform: {fileID: 0}
+  requireFaceSelectionCompleted: 1
 --- !u!1 &1974614294
 GameObject:
   m_ObjectHideFlags: 0
@@ -16082,8 +16076,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 34ca0b31593d61a4b9441d6d96c138dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DoorOpener
-  obstacle: {fileID: 0}
-  doorAnimator: {fileID: 0}
 --- !u!208 &2024136045
 NavMeshObstacle:
   m_ObjectHideFlags: 0

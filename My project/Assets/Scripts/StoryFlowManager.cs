@@ -58,10 +58,21 @@ public class StoryFlowManager : MonoBehaviour
     public AudioClip monsterAudioClip;
     public AudioSource monsterAudioSource;
 
+    // Global state
+    public static bool isMonsterSpawned = false;
+
     // Internal workflow flags
     private bool hasRingingTriggered = false;
     private bool isPhoneAnswered = false;
+    private bool isFaceSelectionCompleted = false;
     private bool isMonsterClimaxTriggered = false;
+
+    void Awake()
+    {
+        isMonsterSpawned = false;
+        // Auto-find Monster if not assigned
+        FindAndDeactivateMonster();
+    }
 
     void Start()
     {
@@ -88,17 +99,25 @@ public class StoryFlowManager : MonoBehaviour
             notepadGameObject.SetActive(false);
         }
 
+        if (faceSelectionUI == null)
+        {
+            faceSelectionUI = FindFirstObjectByType<FaceSelectionUI>(FindObjectsInactive.Include);
+        }
+
         if (faceSelectionUI != null)
         {
             faceSelectionUI.enabled = false;
+            faceSelectionUI.onFaceSelected.AddListener(OnFaceSelectionCompleted);
         }
 
         FaceSelectionUI.isCallFinished = false;
 
-        // 4. Initial Monster & Red Light State (Disabled at first)
-        if (monsterGameObject != null)
+        // 4. Initial Monster & Red Light State (Ensure monster is ALWAYS deactivated until face selection task is done)
+        FindAndDeactivateMonster();
+
+        if (redMonsterLight == null && monsterGameObject != null)
         {
-            monsterGameObject.SetActive(false);
+            redMonsterLight = monsterGameObject.GetComponentInChildren<Light>(true);
         }
 
         if (redMonsterLight != null)
@@ -166,6 +185,58 @@ public class StoryFlowManager : MonoBehaviour
         {
             visionEffect.onFullBlackoutReached.AddListener(TriggerMonsterClimax);
         }
+    }
+
+    private void FindAndDeactivateMonster()
+    {
+        if (monsterGameObject == null)
+        {
+            // Try finding by tag
+            GameObject taggedMonster = GameObject.FindGameObjectWithTag("Monster");
+            if (taggedMonster != null)
+            {
+                monsterGameObject = taggedMonster;
+            }
+            else
+            {
+                // Try finding via RandomWanderer or MonsterMovement
+                var wanderer = FindFirstObjectByType<RandomWanderer>(FindObjectsInactive.Include);
+                if (wanderer != null)
+                {
+                    monsterGameObject = wanderer.gameObject;
+                }
+                else
+                {
+                    var mover = FindFirstObjectByType<MonsterMovement>(FindObjectsInactive.Include);
+                    if (mover != null)
+                    {
+                        monsterGameObject = mover.gameObject;
+                    }
+                    else
+                    {
+                        GameObject namedMonster = GameObject.Find("WalkingMonster");
+                        if (namedMonster != null) monsterGameObject = namedMonster;
+                    }
+                }
+            }
+        }
+
+        if (monsterGameObject != null)
+        {
+            monsterGameObject.SetActive(false);
+            Debug.Log("[StoryFlowManager] Monster GameObject found and deactivated at start.");
+        }
+
+        // Deactivate all objects tagged Monster to prevent any roaming before face selection
+        try
+        {
+            GameObject[] allMonsters = GameObject.FindGameObjectsWithTag("Monster");
+            foreach (var m in allMonsters)
+            {
+                if (m != null) m.SetActive(false);
+            }
+        }
+        catch { }
     }
 
     /// <summary>
@@ -324,41 +395,102 @@ public class StoryFlowManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Step 4: Climax Trigger -> Called when the 30s blackout tunnel finishes
+    /// Step 4: Called immediately when the player completes the Face Selection Task on the notepad
+    /// </summary>
+    public void OnFaceSelectionCompleted(Sprite chosenFace)
+    {
+        if (isFaceSelectionCompleted) return;
+        isFaceSelectionCompleted = true;
+        isMonsterSpawned = true;
+
+        Debug.Log("[StoryFlow] Sketch COMPLETED -> Activating Monster immediately while 30s vision fade progresses!");
+
+        // 1. Enable Monster GameObject immediately so it can roam in the house
+        if (monsterGameObject == null)
+        {
+            var wanderer = FindFirstObjectByType<RandomWanderer>(FindObjectsInactive.Include);
+            if (wanderer != null) monsterGameObject = wanderer.gameObject;
+        }
+
+        if (monsterGameObject != null)
+        {
+            monsterGameObject.SetActive(true);
+        }
+
+        // 2. Keep the Red Light OFF for now (will only turn on after full blackout)
+        if (redMonsterLight == null && monsterGameObject != null)
+        {
+            redMonsterLight = monsterGameObject.GetComponentInChildren<Light>(true);
+        }
+
+        if (redMonsterLight != null)
+        {
+            redMonsterLight.enabled = false;
+        }
+    }
+
+    /// <summary>
+    /// Step 5: Climax Trigger -> Called when the 30s blackout tunnel finishes completely
     /// </summary>
     public void TriggerMonsterClimax()
     {
         if (isMonsterClimaxTriggered) return;
         isMonsterClimaxTriggered = true;
 
-        Debug.Log("[StoryFlow] CLIMAX: Turning off all lights -> Activating Monster & Red Light!");
+        Debug.Log("[StoryFlow] CLIMAX: 30s Tunnel reached complete blackout -> Turning OFF all room lights & Turning ON Monster's Red Light!");
 
-        // 1. Turn OFF all regular room lights
-        if (roomLightsToTurnOff != null)
-        {
-            foreach (Light l in roomLightsToTurnOff)
-            {
-                if (l != null)
-                {
-                    l.enabled = false;
-                }
-            }
-        }
-
-        // 2. Turn OFF ambient room light to make the room pitch black
-        RenderSettings.ambientLight = Color.black;
-
-        // 3. Turn ON the Monster
+        // 1. Ensure Monster is active
         if (monsterGameObject != null)
         {
             monsterGameObject.SetActive(true);
         }
 
-        // 4. Turn ON the Red Light illuminating only the monster
+        // 2. Turn ON the Monster's Red Light (Only monster and its surroundings will be visible!)
+        if (redMonsterLight == null && monsterGameObject != null)
+        {
+            redMonsterLight = monsterGameObject.GetComponentInChildren<Light>(true);
+        }
+
         if (redMonsterLight != null)
         {
             redMonsterLight.enabled = true;
             redMonsterLight.color = Color.red;
+            if (redMonsterLight.range < 3f) redMonsterLight.range = 6f;
+            if (redMonsterLight.intensity < 1f) redMonsterLight.intensity = 3.5f;
+        }
+
+        // 3. Turn OFF ALL other lights in the entire scene (Directional lights, ceiling lights, lamps, etc.)
+        Light[] allSceneLights = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (Light l in allSceneLights)
+        {
+            if (l == null) continue;
+            
+            // Skip the monster's light
+            if (redMonsterLight != null && (l == redMonsterLight || l.transform.IsChildOf(monsterGameObject.transform)))
+            {
+                continue;
+            }
+
+            l.enabled = false;
+        }
+
+        // 4. Force ALL Unity Environmental / Ambient / Skybox Lighting to Complete Pitch Black
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = Color.black;
+        RenderSettings.ambientSkyColor = Color.black;
+        RenderSettings.ambientEquatorColor = Color.black;
+        RenderSettings.ambientGroundColor = Color.black;
+        RenderSettings.ambientIntensity = 0f;
+        RenderSettings.reflectionIntensity = 0f;
+        RenderSettings.subtractiveShadowColor = Color.black;
+
+        // Set Main Camera background to solid black (eliminates skybox glow)
+        Camera cam = Camera.main;
+        if (cam == null) cam = FindFirstObjectByType<Camera>();
+        if (cam != null)
+        {
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
         }
 
         // 5. Play Monster Sound
@@ -379,6 +511,11 @@ public class StoryFlowManager : MonoBehaviour
         {
             phoneInteraction.onPhoneOpened.RemoveListener(OnPhoneAnswered);
             phoneInteraction.onPhoneClosed.RemoveListener(OnPhoneCallFinished);
+        }
+
+        if (faceSelectionUI != null)
+        {
+            faceSelectionUI.onFaceSelected.RemoveListener(OnFaceSelectionCompleted);
         }
 
         if (visionEffect != null)

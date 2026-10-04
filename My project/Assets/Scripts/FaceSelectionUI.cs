@@ -43,6 +43,7 @@ public class FaceSelectionUI : MonoBehaviour
     [Header("Saved Final Result")]
     public Sprite savedFinalFace;
     public bool isSketchCompleted = false;
+    public static bool isTaskCompleted = false;
 
     [Header("Events")]
     public UnityEvent<Sprite> onFaceSelected;
@@ -79,6 +80,8 @@ public class FaceSelectionUI : MonoBehaviour
 
         // Create UI dynamically in code
         CreateDynamicUI();
+
+        isTaskCompleted = isSketchCompleted;
 
         if (pickupPromptGO != null)
         {
@@ -360,6 +363,7 @@ public class FaceSelectionUI : MonoBehaviour
     {
         savedFinalFace = finalSprite;
         isSketchCompleted = true;
+        isTaskCompleted = true;
 
         SetSidePreview(finalSprite);
         UpdateTitle("<color=#55FF88><b>Face Reconstruction Complete!</b></color>\n<size=75%>Sketch saved to your notebook</size>");
