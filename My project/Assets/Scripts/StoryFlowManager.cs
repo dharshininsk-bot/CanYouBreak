@@ -52,6 +52,11 @@ public class StoryFlowManager : MonoBehaviour
     public Light[] roomLightsToTurnOff;
     [Tooltip("The Red Light illuminating only the monster.")]
     public Light redMonsterLight;
+    [Range(0.1f, 5f)]
+    [Tooltip("Intensity of the red light (reduced for a subtle, eerie horror atmosphere).")]
+    public float redLightIntensity = 0.5f;
+    [Tooltip("Range of the red light.")]
+    public float redLightRange = 4.0f;
     [Tooltip("The Monster GameObject (disabled at first, appears in the dark).")]
     public GameObject monsterGameObject;
     [Tooltip("Optional monster sound effect / scream / growl.")]
@@ -60,6 +65,7 @@ public class StoryFlowManager : MonoBehaviour
 
     // Global state
     public static bool isMonsterSpawned = false;
+    public static bool isMonsterClimaxActive = false;
 
     // Internal workflow flags
     private bool hasRingingTriggered = false;
@@ -70,6 +76,7 @@ public class StoryFlowManager : MonoBehaviour
     void Awake()
     {
         isMonsterSpawned = false;
+        isMonsterClimaxActive = false;
         // Auto-find Monster if not assigned
         FindAndDeactivateMonster();
     }
@@ -436,6 +443,7 @@ public class StoryFlowManager : MonoBehaviour
     {
         if (isMonsterClimaxTriggered) return;
         isMonsterClimaxTriggered = true;
+        isMonsterClimaxActive = true;
 
         Debug.Log("[StoryFlow] CLIMAX: 30s Tunnel reached complete blackout -> Turning OFF all room lights & Turning ON Monster's Red Light!");
 
@@ -454,9 +462,9 @@ public class StoryFlowManager : MonoBehaviour
         if (redMonsterLight != null)
         {
             redMonsterLight.enabled = true;
-            redMonsterLight.color = Color.red;
-            if (redMonsterLight.range < 3f) redMonsterLight.range = 6f;
-            if (redMonsterLight.intensity < 1f) redMonsterLight.intensity = 3.5f;
+            redMonsterLight.color = new Color(1f, 0.15f, 0.15f);
+            redMonsterLight.range = redLightRange;
+            redMonsterLight.intensity = redLightIntensity;
         }
 
         // 3. Turn OFF ALL other lights in the entire scene (Directional lights, ceiling lights, lamps, etc.)

@@ -40,6 +40,7 @@ public class PeripheralVisionEffect : MonoBehaviour
 
     [Header("Events")]
     public UnityEvent onFullBlackoutReached;
+    public UnityEvent onVisionFullyRestored;
 
     // Internal state
     private float currentDarkness = 0f;
@@ -59,6 +60,14 @@ public class PeripheralVisionEffect : MonoBehaviour
     private Vignette urpVignette;
     private ChromaticAberration urpChromatic;
     private LensDistortion urpDistortion;
+
+    // Global state flag indicating whether the full tunnel vision blackout has occurred
+    public static bool isFullVisionBlackoutOccurred = false;
+
+    void Awake()
+    {
+        isFullVisionBlackoutOccurred = false;
+    }
 
     void Start()
     {
@@ -200,6 +209,7 @@ public class PeripheralVisionEffect : MonoBehaviour
         currentDarkness = 1.0f;
 
         Debug.Log("[PeripheralVisionEffect] Vision has FULLY blacked out (100% pitch black). Triggering climax...");
+        isFullVisionBlackoutOccurred = true;
         onFullBlackoutReached?.Invoke();
 
         // 1. Hold total pitch black screen for dramatic tension (lights turn off & monster spawns)
@@ -231,34 +241,44 @@ public class PeripheralVisionEffect : MonoBehaviour
     }
 
     /// <summary>
-    /// Instantly or smoothly clears the 2D vignette overlay to full clear vision
+    /// Smoothly clears all tunnel vision and blackout, restoring completely clear, normal vision.
     /// </summary>
-    public void ClearBlackout(float fadeDuration = 1.5f)
+    public void ClearVisionCompletely(float fadeDuration = 2.5f)
     {
         if (activeTransitionCoroutine != null)
             StopCoroutine(activeTransitionCoroutine);
 
-        activeTransitionCoroutine = StartCoroutine(ClearBlackoutRoutine(fadeDuration));
+        activeTransitionCoroutine = StartCoroutine(ClearVisionCompletelyRoutine(fadeDuration));
     }
 
-    private IEnumerator ClearBlackoutRoutine(float duration)
+    private IEnumerator ClearVisionCompletelyRoutine(float duration)
     {
         float startDarkness = currentDarkness;
         float startRadius = currentRadius;
+        float startSmoothness = currentSmoothness;
         float timer = 0f;
 
         while (timer < duration)
         {
             timer += Time.deltaTime;
             float t = timer / duration;
-            currentDarkness = Mathf.Lerp(startDarkness, postBlackoutIntensity, t);
-            currentRadius = Mathf.Lerp(startRadius, 0.85f, t);
+            currentDarkness = Mathf.Lerp(startDarkness, 0f, t);
+            currentRadius = Mathf.Lerp(startRadius, 1.2f, t);
+            currentSmoothness = Mathf.Lerp(startSmoothness, 0.5f, t);
+            currentTunnelProgress = Mathf.Lerp(currentTunnelProgress, 0f, t);
             yield return null;
         }
 
-        currentDarkness = postBlackoutIntensity;
-        currentRadius = 0.85f;
-        currentSmoothness = 0.65f;
+        currentDarkness = 0f;
+        currentRadius = 1.2f;
+        currentSmoothness = 0.5f;
+        currentTunnelProgress = 0f;
+
+        if (urpChromatic != null) urpChromatic.intensity.value = 0f;
+        if (urpDistortion != null) urpDistortion.intensity.value = 0f;
+
+        Debug.Log("[PeripheralVisionEffect] Vision has been completely cleared and restored to normal!");
+        onVisionFullyRestored?.Invoke();
     }
 
     private void SetupURPVolume()

@@ -63,26 +63,32 @@
   <ItemGroup>
     <Compile Include="Assets\Free Wood Door Pack\Script\Door.cs" />
     <Compile Include="Assets\Scripts\WashingMachineInteraction.cs" />
+    <Compile Include="Assets\Scripts\PlayerHealth.cs" />
     <Compile Include="Assets\Scripts\PhoneInteraction.cs" />
     <Compile Include="Assets\Scripts\FaceSelectionUI.cs" />
     <Compile Include="Assets\Scripts\PeripheralVisionEffect.cs" />
+    <Compile Include="Assets\Scripts\MonsterRedOutline.cs" />
     <Compile Include="Assets\Free Wood Door Pack\Script\FPSController.cs" />
     <Compile Include="Assets\Scripts\NavMeshDebug.cs" />
     <Compile Include="Assets\Free Wood Door Pack\Script\DoorTrigger.cs" />
+    <Compile Include="Assets\Scripts\EndGameUI.cs" />
     <Compile Include="Assets\Scripts\DiaryInteraction.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\Readme.cs" />
     <Compile Include="Assets\Scripts\MonsterMovement.cs" />
     <Compile Include="Assets\Scripts\PlayerMovement.cs" />
     <Compile Include="Assets\Scripts\StoveInteraction.cs" />
     <Compile Include="Assets\Free Wood Door Pack\Script\CameraOpenDoor.cs" />
+    <Compile Include="Assets\Scripts\MirrorBreakInteraction.cs" />
     <Compile Include="Assets\Scripts\StoryFlowManager.cs" />
     <Compile Include="Assets\Scripts\RandomWanderer.cs" />
+    <Compile Include="Assets\Scripts\ObjectProximityPrompt.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Assets\TextMesh Pro\Shaders\TMPro.cginc" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile Overlay.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile-2-Pass.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap.shader" />
+    <None Include="Assets\Scripts\MonsterPulsingRimOutline.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMPro_Mobile.cginc" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF SSD.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Surface-Mobile.shader" />
